@@ -14,7 +14,7 @@ class Client:
     def __init__(self, session):
         self.session = session
 
-    async def call(self, name, **arguments):
+    async def call(self, name, /, **arguments):
         result = await self.session.call_tool(name, arguments)
         chunks = [item.text for item in result.content if item.type == "text"]
         if result.isError:
