@@ -1,0 +1,8 @@
+.venv/
+.uv-cache/
+__pycache__/
+*.sqlite*
+*.db*
+*.log
+.env
+*.local.toml
