@@ -22,7 +22,11 @@ def main():
             parser.exit(1, f"{exc}\n")
         return
     if arguments.command == "tui":
-        from .tui import Terminal
+        from .tui import Terminal, resolve_tui_settings
+        try:
+            settings = resolve_tui_settings(settings)
+        except ValueError as exc:
+            parser.exit(1, f"{exc}\n")
         Terminal(settings).run()
         return
     import uvicorn

@@ -6,6 +6,9 @@ from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 
 
+DEFAULT_LOCAL_URL = "http://127.0.0.1:8000/mcp"
+
+
 class ToolCallError(RuntimeError):
     pass
 
@@ -30,7 +33,8 @@ async def connect(url, token):
     if not token:
         raise ValueError("Set AGENT_COMMS_TOKEN to a provisioned credential.")
     async with httpx.AsyncClient(headers={"Authorization": f"Bearer {token}"},
-                                 timeout=10, follow_redirects=False) as http:
+                                 timeout=10, follow_redirects=False,
+                                 trust_env=url != DEFAULT_LOCAL_URL) as http:
         async with streamable_http_client(url, http_client=http) as (read, write, _):
             async with ClientSession(read, write) as session:
                 await session.initialize()

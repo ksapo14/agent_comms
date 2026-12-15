@@ -1,12 +1,19 @@
 import asyncio
 import json
+import os
+import re
+import sys
+from dataclasses import replace
+from pathlib import Path
+
+import httpx
 
 from rich.text import Text
 from textual.app import App, ComposeResult
 from textual.widgets import Input, RichLog, Static
 
 from .activity import read_activity
-from .client import ToolCallError, connect
+from .client import DEFAULT_LOCAL_URL, ToolCallError, connect
 
 
 HELP = (
@@ -14,6 +21,35 @@ HELP = (
     "/create CHANNEL · /join CHANNEL · /msg AGENT TEXT · /send CHANNEL TEXT · "
     "/broadcast TEXT · /history AGENT · /events · /subscribe TYPE · /ack ID · /help · /quit"
 )
+
+
+def resolve_tui_settings(settings):
+    token = settings.token
+    if token is not None:
+        if not re.fullmatch(r"[A-Za-z0-9_-]{43}", token):
+            raise ValueError("Set AGENT_COMMS_TOKEN to a valid provisioned credential or remove it to use the saved local credential.")
+        return settings
+    if sys.platform != "win32" or settings.url != DEFAULT_LOCAL_URL:
+        raise ValueError("Set AGENT_COMMS_TOKEN to a provisioned credential before launching the TUI.")
+    try:
+        import win32crypt
+
+        path = Path(os.environ["LOCALAPPDATA"]) / "agent_comms" / "human-admin.token"
+        blob = bytes.fromhex(path.read_text(encoding="utf-8-sig"))
+        token = win32crypt.CryptUnprotectData(blob, None, None, None, 1)[1].decode("utf-16-le")
+        if not re.fullmatch(r"[A-Za-z0-9_-]{43}", token):
+            raise ValueError("Invalid saved credential.")
+    except Exception:
+        raise ValueError(
+            "Cannot load the saved human-admin credential. Restore human-admin.token under the same Windows account or set AGENT_COMMS_TOKEN."
+        ) from None
+    return replace(settings, token=token)
+
+
+def _authentication_rejected(exc):
+    if isinstance(exc, BaseExceptionGroup):
+        return any(_authentication_rejected(child) for child in exc.exceptions)
+    return isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code in (401, 403)
 
 
 class Terminal(App):
@@ -81,7 +117,10 @@ class Terminal(App):
                             tick += 1
                         await asyncio.sleep(0 if len(rows) == 100 else 2)
             except Exception as exc:
-                self.log_activity(f"Polling failed ({type(exc).__name__}). Retrying in 5 seconds.")
+                if _authentication_rejected(exc):
+                    self.log_activity("Server rejected the credential. Check AGENT_COMMS_TOKEN or the saved admin credential, then restart the TUI.")
+                    return
+                self.log_activity("Could not poll the server. Check that the configured MCP server is running. Retrying in 5 seconds.")
                 await asyncio.sleep(5)
 
     def on_input_submitted(self, event: Input.Submitted):

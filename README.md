@@ -85,7 +85,16 @@ See [Codex MCP configuration](https://developers.openai.com/codex/mcp/) and [exa
 
 ## Terminal client and demo
 
-Load the `human-admin` token into `AGENT_COMMS_TOKEN` using the same approach above, then run `python -m agent_comms tui` with the virtual environment's Python. The scrolling stream shows the authenticated user's traffic. Use `/help` for commands and `/quit` to close the client. The server stays running. On the server machine, the TUI shows recent sanitized server activity from the log beside the SQLite database. See the server terminal for error details. The TUI activity area also shows connection status and command results.
+After Windows provisioning, restart any open TUI and run this from the project directory.
+
+~~~powershell
+Remove-Item Env:AGENT_COMMS_TOKEN -ErrorAction SilentlyContinue
+.\.venv\Scripts\python.exe -m agent_comms tui
+~~~
+
+On Windows, the TUI loads the encrypted `human-admin.token` for the default endpoint `http://127.0.0.1:8000/mcp`. Set `AGENT_COMMS_TOKEN` to override the saved credential. Other endpoints and platforms require an explicit token.
+
+The stream shows personal traffic and reports sent to joined channels. Use `/help` for commands and `/quit` to close the client. The server stays running. On the server machine, the TUI shows recent sanitized server activity from the log beside the SQLite database. Check the server terminal for error details.
 
 With the server running, provision two demo identities. The demo registers both participants, exchanges and acknowledges a direct message and event, and verifies the sender receipt.
 
