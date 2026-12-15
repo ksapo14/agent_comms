@@ -46,10 +46,18 @@ class ServerIntegration(unittest.IsolatedAsyncioTestCase):
         self.start_server()
 
     def start_server(self):
+        # The Windows venv launcher can leave its Python child running if the
+        # launcher is terminated. EOF lets the interpreter exit directly.
+        launch = (
+            "import os, runpy, sys, threading; "
+            "threading.Thread(target=lambda: (sys.stdin.read(), os._exit(0)), daemon=True).start(); "
+            "sys.argv = ['agent_comms', 'serve']; "
+            "runpy.run_module('agent_comms', run_name='__main__')"
+        )
         with self.log.open("ab") as log:
             self.server = subprocess.Popen(
-                [sys.executable, "-m", "agent_comms", "serve"],
-                env=self.env, stdout=log, stderr=log,
+                [sys.executable, "-c", launch],
+                env=self.env, stdin=subprocess.PIPE, stdout=log, stderr=log,
             )
         self.addCleanup(self.stop_server, self.server)
         deadline = time.monotonic() + 30
@@ -65,8 +73,8 @@ class ServerIntegration(unittest.IsolatedAsyncioTestCase):
 
     @staticmethod
     def stop_server(server):
+        server.stdin.close()
         if server.poll() is None:
-            server.terminate()
             try:
                 server.wait(timeout=5)
             except subprocess.TimeoutExpired:
